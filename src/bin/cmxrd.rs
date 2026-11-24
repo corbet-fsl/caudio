@@ -433,9 +433,9 @@ async fn main() -> Result<()> {
     let service = AudioService {
         controller: controller.clone(),
     };
-    let connection = Builder::session()?
-        .name(BUS_NAME)?
-        .serve_at(OBJECT_PATH, service)?
+    let connection = Builder::session()
+        .name(BUS_NAME)
+        .serve_at(OBJECT_PATH, service)
         .build()
         .await?;
     eprintln!("cmxrd: serving {INTERFACE} API v{API_VERSION}");
