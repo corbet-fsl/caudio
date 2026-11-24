@@ -621,7 +621,7 @@ fn a_network_pipe_is_usable_here_but_never_advertised_to_a_peer() {
         // A tunnel to another host, exactly as the retired Pulse mesh left them.
         json!({"id": 60, "type": "PipeWire:Interface:Node", "info": {"props": {
             "object.serial": 600, "node.name": "fabric_6_deadbeef",
-            "node.description": "Tunnel to tcp:192.168.42.6:4713/whatever",
+            "node.description": "Tunnel to tcp:192.0.2.6:4713/whatever",
             "media.class": "Audio/Sink", "node.network": true, "node.virtual": true
         }}}),
         port(61, 60, "playback_FL", "in", "FL"),
