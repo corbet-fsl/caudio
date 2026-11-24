@@ -174,6 +174,8 @@ impl World {
         // Appended to a file rather than piped. A pipe nobody drains is a promise this harness
         // cannot keep: every panic here offers the daemon's stderr, and a restart-based test
         // needs the output from BEFORE the restart to still be there afterwards.
+        let following = self.following_path();
+        let _ = std::fs::remove_file(&following);
         let log = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -186,6 +188,24 @@ impl World {
             .expect("start cmxrd");
         self.daemon = Some(child);
         self.await_bus_name();
+        // Until the fake `pw-dump --monitor` is following the events file, an event a test appends
+        // reaches nobody: a graph poisoned in that window makes the monitor fail instead of the
+        // refresh, and the daemon is never told anything changed. A daemon that starts blind has a
+        // monitor that never gets that far, so there is nothing to wait for.
+        if !self.graph_path.with_extension("json.broken").exists() {
+            let deadline = Instant::now() + PATIENCE;
+            while !following.exists() {
+                assert!(
+                    Instant::now() < deadline,
+                    "the PipeWire monitor never started following"
+                );
+                sleep(Duration::from_millis(10));
+            }
+        }
+    }
+
+    fn following_path(&self) -> PathBuf {
+        PathBuf::from(format!("{}.following", self.events_path.display()))
     }
 
     fn apply_environment(&self, command: &mut Command, offline: bool) {
@@ -257,6 +277,33 @@ impl World {
             .open(&self.events_path)
             .unwrap();
         writeln!(events, "{batch}").unwrap();
+    }
+
+    /// Wait until the daemon has stopped reading the graph: the one-shot `pw-dump` count has not
+    /// moved for several debounce periods. Events written earlier (the monitor's startup dump, the
+    /// notification `stage` sends) reach the daemon asynchronously, so "the staged graph is
+    /// visible" does not mean "nothing is still queued"; a test that must prove the daemon does
+    /// NOT read again has to start from a daemon that is idle.
+    pub fn until_idle(&self) {
+        let count = || {
+            std::fs::metadata(format!("{}.dumps", self.log_path.display()))
+                .map(|m| m.len())
+                .unwrap_or(0)
+        };
+        let deadline = Instant::now() + PATIENCE;
+        let mut last = count();
+        let mut since = Instant::now();
+        while Instant::now() < deadline {
+            sleep(Duration::from_millis(50));
+            let now = count();
+            if now != last {
+                last = now;
+                since = Instant::now();
+            } else if since.elapsed() >= Duration::from_millis(1000) {
+                return;
+            }
+        }
+        panic!("the daemon never stopped reading the graph");
     }
 
     /// Poison the graph read WITHOUT nudging the daemon.
@@ -381,12 +428,23 @@ impl World {
             .collect()
     }
 
-    /// The persisted state file, or `None` if the daemon has not written one.
+    /// The persisted state file, or `None` if the daemon never wrote one.
+    ///
+    /// The daemon persists a route after it has applied it, so a test that has just seen the links
+    /// can look before the file exists, or while it is mid-write. Wait for a parseable file.
     pub fn persisted_state(&self) -> Option<Value> {
         let path = self.state_home.join("nixaudio/state.json");
-        std::fs::read(path)
-            .ok()
-            .map(|bytes| serde_json::from_slice(&bytes).expect("state.json is JSON"))
+        let deadline = Instant::now() + PATIENCE;
+        while Instant::now() < deadline {
+            if let Some(state) = std::fs::read(&path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            {
+                return Some(state);
+            }
+            sleep(Duration::from_millis(20));
+        }
+        None
     }
 
     /// Poll until `predicate` accepts a snapshot, or fail with the last one seen.
@@ -564,6 +622,13 @@ impl FakePeer {
                     Ok((mut stream, _)) => {
                         let mut greeting = vec![0_u8; GREETING];
                         stream.set_nonblocking(false).ok();
+                        // A client that connects and never greets would park this thread in
+                        // `read_exact` with the listener still open, and the kernel keeps
+                        // completing handshakes for an open listener: `silence` could then never
+                        // see the port refuse.
+                        stream
+                            .set_read_timeout(Some(Duration::from_millis(500)))
+                            .ok();
                         if stream.read_exact(&mut greeting).is_err() {
                             continue;
                         }

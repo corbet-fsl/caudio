@@ -80,7 +80,15 @@ fn pinning_a_stream_links_every_channel_and_survives_a_restart() {
     let links = world.until_calls("both channels to be linked", |calls| {
         calls.iter().filter(|c| c.starts_with("pw-link ")).count() >= 2
     });
-    let links: Vec<&String> = links.iter().filter(|c| c.starts_with("pw-link ")).collect();
+    // The fake `pw-link` never changes the graph, so every later refresh links again, as it would
+    // find nothing linked; what matters is WHICH links were made, so repeats are dropped.
+    let mut distinct: Vec<&String> = Vec::new();
+    for link in links.iter().filter(|c| c.starts_with("pw-link ")) {
+        if !distinct.contains(&link) {
+            distinct.push(link);
+        }
+    }
+    let links = distinct;
     assert_eq!(
         links,
         ["pw-link 21 11", "pw-link 22 12"],
@@ -199,7 +207,7 @@ fn a_peer_manifest_starts_one_jacktrip_carrying_all_of_its_outputs() {
     );
 
     let calls = world.until_calls("a JackTrip session for beta", |calls| {
-        calls.iter().any(|c| c.starts_with("jacktrip "))
+        calls.iter().any(|c| c.starts_with("jacktrip-env "))
     });
     let sessions: Vec<&String> = calls
         .iter()
@@ -771,6 +779,9 @@ fn a_client_appearing_is_not_a_graph_change_but_a_node_is() {
     world.until("the second sink to arrive", |s| {
         s["outputs"].as_array().is_some_and(|o| o.len() == 2)
     });
+
+    // Queued events (startup dump, the staging notification) may still be on their way.
+    world.until_idle();
 
     // Poison the read without saying so. From here, `health` going red means it looked.
     world.break_graph_source_quietly();

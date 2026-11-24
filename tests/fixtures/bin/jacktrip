@@ -6,6 +6,6 @@
 # worker that exits immediately would look to the supervisor like a crash, and every restart
 # test would pass for the wrong reason.
 set -eu
-printf 'jacktrip %s\n' "$*" >>"$CMXR_FAKE_LOG"
-printf 'jacktrip-env PIPEWIRE_LATENCY=%s\n' "${PIPEWIRE_LATENCY:-unset}" >>"$CMXR_FAKE_LOG"
+# One write, so a reader of the log never sees the session without its environment line.
+printf 'jacktrip %s\njacktrip-env PIPEWIRE_LATENCY=%s\n' "$*" "${PIPEWIRE_LATENCY:-unset}" >>"$CMXR_FAKE_LOG"
 exec sleep 3600

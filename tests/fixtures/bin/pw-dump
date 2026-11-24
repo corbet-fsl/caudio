@@ -12,6 +12,12 @@
 # changed", which is exactly what an appended line here is.
 set -eu
 
+# One byte per one-shot graph read (the monitor is not one), so a test can tell when the daemon
+# has stopped reading. The shared call log is left alone: tests assert on its exact contents.
+if [ "${1:-}" != "--monitor" ]; then
+    printf . >>"${CMXR_FAKE_LOG}.dumps"
+fi
+
 # A staged failure of the graph read itself. The daemon cannot see a PipeWire that has gone away
 # any other way, and that is the one fault it can always detect about itself.
 if [ -e "${CMXR_FAKE_GRAPH}.broken" ]; then
@@ -28,9 +34,16 @@ if [ "${1:-}" = "--monitor" ]; then
     # writes this file COMPACT and unterminated -- so without it the dump and the first appended
     # event arrive as one unparseable line, and the daemon reads a change notification glued to
     # the end of a JSON array.
+    #
+    # Follow from the size the events file had BEFORE the dump, not from "now": `tail -n 0 -f`
+    # starts at whatever the end is when tail gets scheduled, so an event a test appended in
+    # between was silently lost and the daemon never woke for it.
+    start=$(($(wc -c <"$CMXR_FAKE_EVENTS") + 1))
+    # Tell the harness events appended from now on will be seen.
+    : >"${CMXR_FAKE_EVENTS}.following"
     cat "$CMXR_FAKE_GRAPH"
     echo
-    exec tail -n 0 -f "$CMXR_FAKE_EVENTS"
+    exec tail -c "+$start" -f "$CMXR_FAKE_EVENTS"
 fi
 
 exec cat "$CMXR_FAKE_GRAPH"
