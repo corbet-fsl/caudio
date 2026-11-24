@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fake PipeWire graph source.
 #
-# Without --monitor: print the graph the test has staged. nixaudiod reaches this through
+# Without --monitor: print the graph the test has staged. cmxrd reaches this through
 # `timeout --kill-after=1s 6s pw-dump`, and timeout execs through PATH, so putting this
 # directory first is enough to intercept it.
 #
@@ -14,7 +14,7 @@ set -eu
 
 # A staged failure of the graph read itself. The daemon cannot see a PipeWire that has gone away
 # any other way, and that is the one fault it can always detect about itself.
-if [ -e "${NIXAUDIO_FAKE_GRAPH}.broken" ]; then
+if [ -e "${CMXR_FAKE_GRAPH}.broken" ]; then
     echo "pw-dump: cannot connect to PipeWire" >&2
     exit 1
 fi
@@ -28,9 +28,9 @@ if [ "${1:-}" = "--monitor" ]; then
     # writes this file COMPACT and unterminated -- so without it the dump and the first appended
     # event arrive as one unparseable line, and the daemon reads a change notification glued to
     # the end of a JSON array.
-    cat "$NIXAUDIO_FAKE_GRAPH"
+    cat "$CMXR_FAKE_GRAPH"
     echo
-    exec tail -n 0 -f "$NIXAUDIO_FAKE_EVENTS"
+    exec tail -n 0 -f "$CMXR_FAKE_EVENTS"
 fi
 
-exec cat "$NIXAUDIO_FAKE_GRAPH"
+exec cat "$CMXR_FAKE_GRAPH"

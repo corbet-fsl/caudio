@@ -1,4 +1,4 @@
-//! A whole `nixaudiod`, running against a world made of shell scripts.
+//! A whole `cmxrd`, running against a world made of shell scripts.
 //!
 //! The daemon reaches the outside world through four commands and three environment variables,
 //! and every one of them is interceptable without changing a line of production code:
@@ -6,7 +6,7 @@
 //! * `pw-dump`, `pw-link` and `wpctl` are resolved through `PATH` (`graph.rs` shells out via
 //!   `timeout`, which execs), so a fixture directory placed first replaces all three.
 //! * `jacktrip` comes from `transport.command` in the config, so it is replaced by writing a field.
-//! * `NIXAUDIO_CONFIG`, `XDG_STATE_HOME` and `DBUS_SESSION_BUS_ADDRESS` place the config, the
+//! * `CMXR_CONFIG`, `XDG_STATE_HOME` and `DBUS_SESSION_BUS_ADDRESS` place the config, the
 //!   persisted state and the bus inside a temporary directory.
 //!
 //! Each `World` gets a private session bus. The daemon claims a well-known name, so tests sharing
@@ -34,7 +34,7 @@ use std::{
 /// worse than a slow failure.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// How long any single `nixaudioctl` call may take before the harness gives up on it. Well under
+/// How long any single `cmxrctl` call may take before the harness gives up on it. Well under
 /// `PATIENCE`, so a stuck call surfaces as a failed call rather than as a stalled poll loop.
 const CALL_PATIENCE: Duration = Duration::from_secs(5);
 
@@ -169,7 +169,7 @@ impl World {
     }
 
     fn start_daemon(&mut self, offline: bool) {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_nixaudiod"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cmxrd"));
         self.apply_environment(&mut command, offline);
         // Appended to a file rather than piped. A pipe nobody drains is a promise this harness
         // cannot keep: every panic here offers the daemon's stderr, and a restart-based test
@@ -183,7 +183,7 @@ impl World {
             .stdout(Stdio::null())
             .stderr(Stdio::from(log))
             .spawn()
-            .expect("start nixaudiod");
+            .expect("start cmxrd");
         self.daemon = Some(child);
         self.await_bus_name();
     }
@@ -197,15 +197,15 @@ impl World {
         command
             .env("PATH", path)
             .env("DBUS_SESSION_BUS_ADDRESS", &self.bus_address)
-            .env("NIXAUDIO_CONFIG", &self.config_path)
+            .env("CMXR_CONFIG", &self.config_path)
             .env("XDG_STATE_HOME", &self.state_home)
-            .env("NIXAUDIO_FAKE_GRAPH", &self.graph_path)
-            .env("NIXAUDIO_FAKE_EVENTS", &self.events_path)
-            .env("NIXAUDIO_FAKE_LOG", &self.log_path);
+            .env("CMXR_FAKE_GRAPH", &self.graph_path)
+            .env("CMXR_FAKE_EVENTS", &self.events_path)
+            .env("CMXR_FAKE_LOG", &self.log_path);
         if offline {
-            command.env("NIXAUDIO_DISABLE_NETWORK", "1");
+            command.env("CMXR_DISABLE_NETWORK", "1");
         } else {
-            command.env_remove("NIXAUDIO_DISABLE_NETWORK");
+            command.env_remove("CMXR_DISABLE_NETWORK");
         }
     }
 
@@ -226,11 +226,11 @@ impl World {
         let deadline = Instant::now() + PATIENCE;
         let daemon = self.daemon.as_mut().expect("a running daemon");
         loop {
-            match daemon.try_wait().expect("poll nixaudiod after bus loss") {
+            match daemon.try_wait().expect("poll cmxrd after bus loss") {
                 Some(status) => return status,
                 None if Instant::now() >= deadline => {
                     panic!(
-                        "nixaudiod stayed alive after its session bus disappeared\ndaemon stderr: {}",
+                        "cmxrd stayed alive after its session bus disappeared\ndaemon stderr: {}",
                         std::fs::read_to_string(&self.stderr_path).unwrap_or_default(),
                     )
                 }
@@ -319,31 +319,31 @@ impl World {
         events.write_all(b"changed\n").unwrap();
     }
 
-    /// Run `nixaudioctl` against this world's daemon and return its stdout.
+    /// Run `cmxrctl` against this world's daemon and return its stdout.
     ///
     /// Bounded, and that matters more than it looks: a D-Bus call with no reply blocks forever, so
     /// an unbounded call here would sit inside the polling loops below and stop their deadlines
     /// from ever being evaluated. The suite would hang instead of failing, which is how a broken
     /// bus policy once cost more time than the bug it was hiding.
     pub fn ctl(&self, arguments: &[&str]) -> Result<String, String> {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_nixaudioctl"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cmxrctl"));
         self.apply_environment(&mut command, true);
         let mut child = command
             .args(arguments)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("run nixaudioctl");
+            .expect("run cmxrctl");
 
         let deadline = Instant::now() + CALL_PATIENCE;
         loop {
-            match child.try_wait().expect("poll nixaudioctl") {
+            match child.try_wait().expect("poll cmxrctl") {
                 Some(_) => break,
                 None if Instant::now() >= deadline => {
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(format!(
-                        "nixaudioctl {} never returned within {CALL_PATIENCE:?}",
+                        "cmxrctl {} never returned within {CALL_PATIENCE:?}",
                         arguments.join(" ")
                     ));
                 }
@@ -351,9 +351,7 @@ impl World {
             }
         }
 
-        let output = child
-            .wait_with_output()
-            .expect("collect nixaudioctl output");
+        let output = child.wait_with_output().expect("collect cmxrctl output");
         if output.status.success() {
             Ok(String::from_utf8_lossy(&output.stdout).into_owned())
         } else {
@@ -439,7 +437,7 @@ impl World {
             }
             sleep(Duration::from_millis(50));
         }
-        panic!("nixaudiod never claimed ch.corbet.NixAudio2 on the private bus");
+        panic!("cmxrd never claimed ch.corbet.NixAudio2 on the private bus");
     }
 }
 
@@ -527,7 +525,7 @@ fn start_bus(root: &Path) -> (Child, String) {
     (bus, address)
 }
 
-/// Another circle member, reduced to the only thing nixaudio asks of one: answer the greeting
+/// Another circle member, reduced to the only thing cmxr asks of one: answer the greeting
 /// with a manifest. Real enough to exercise `fetch` -> `plan` -> `spawn_worker` end to end,
 /// without a network, a second daemon, or a JackTrip.
 pub struct FakePeer {
@@ -646,7 +644,7 @@ pub fn manifest(node: &str, outputs: &[(&str, &[&str])]) -> Value {
 /// The PipeWire node a JackTrip session registers once it is actually running, with the send and
 /// receive port slices its plan allocated.
 ///
-/// nixaudio treats a peer as reachable only when this node exists: a process that was spawned but
+/// cmxr treats a peer as reachable only when this node exists: a process that was spawned but
 /// has not registered its ports carries no audio, and reporting it as available would make the
 /// health signal a statement about our own intentions rather than about the circle.
 pub fn jacktrip_session(id: u32, serial: u64, peer: &str, send: u32, receive: u32) -> Vec<Value> {

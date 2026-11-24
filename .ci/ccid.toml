@@ -1,5 +1,5 @@
 schema = 1
-project = "caudio"
+project = "cmxr"
 
 [checks.rust]
 kind = "cargo"

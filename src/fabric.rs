@@ -375,7 +375,7 @@ impl Runtime {
             // later, by its own --timeout -- has to be reaped, and the old code returned at the
             // failed fetch before it could be, so that child sat in the table forever.
             if let Err(error) = self.supervise(config, name).await {
-                eprintln!("nixaudiod: peer {name}: {error:#}");
+                eprintln!("cmxrd: peer {name}: {error:#}");
             }
         }
 
@@ -414,7 +414,7 @@ impl Runtime {
                 match self.peers.get_mut(name) {
                     Some(record) => {
                         if !record.available {
-                            eprintln!("nixaudiod: peer {name}: answering again at {address}");
+                            eprintln!("cmxrd: peer {name}: answering again at {address}");
                         }
                         record.address = address;
                         record.manifest = manifest;
@@ -442,7 +442,7 @@ impl Runtime {
                     if record.available && record.misses >= MISSES_BEFORE_UNREACHABLE {
                         record.available = false;
                         eprintln!(
-                            "nixaudiod: peer {name}: unreachable after {} probes: {error:#}",
+                            "cmxrd: peer {name}: unreachable after {} probes: {error:#}",
                             record.misses
                         );
                     }
@@ -454,7 +454,7 @@ impl Runtime {
                     let misses = self.unseen.entry(name.to_owned()).or_default();
                     *misses += 1;
                     if *misses == 1 {
-                        eprintln!("nixaudiod: peer {name}: no answer yet: {error:#}");
+                        eprintln!("cmxrd: peer {name}: no answer yet: {error:#}");
                     }
                 }
             },
@@ -598,7 +598,7 @@ pub async fn serve(config: Config, manifest: Arc<RwLock<Manifest>>) -> Result<()
         .await
         .with_context(|| {
             format!(
-                "bind nixaudio control endpoint {}:{}",
+                "bind cmxr control endpoint {}:{}",
                 config.control.listen, config.control.port
             )
         })?;
@@ -607,7 +607,7 @@ pub async fn serve(config: Config, manifest: Arc<RwLock<Manifest>>) -> Result<()
         let manifest = manifest.clone();
         tokio::spawn(async move {
             if let Err(error) = serve_connection(stream, manifest).await {
-                eprintln!("nixaudiod: control connection: {error:#}");
+                eprintln!("cmxrd: control connection: {error:#}");
             }
         });
     }

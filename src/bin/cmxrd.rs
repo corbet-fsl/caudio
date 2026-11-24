@@ -1,5 +1,5 @@
 use anyhow::Result;
-use nixaudio::{
+use cmxr::{
     config::Config,
     fabric,
     graph::Graph,
@@ -51,7 +51,7 @@ impl Controller {
         // that failed -- it produced no snapshot to mark. This is the last good one, told the
         // truth about its own age.
         if let Some(reason) = &runtime.stale {
-            snapshot.health = nixaudio::graph::Health {
+            snapshot.health = cmxr::graph::Health {
                 status: "error".into(),
                 message: format!("cannot read the audio graph, this snapshot is stale: {reason}"),
             };
@@ -270,7 +270,7 @@ async fn watch_pipewire(events: mpsc::Sender<()>) {
                 }
                 let _ = child.kill().await;
             }
-            Err(error) => eprintln!("nixaudiod: cannot monitor PipeWire: {error}"),
+            Err(error) => eprintln!("cmxrd: cannot monitor PipeWire: {error}"),
         }
         sleep(Duration::from_secs(2)).await;
     }
@@ -325,10 +325,10 @@ fn refresh(
     let current = runtime.revision;
     let graph = Graph::inspect(&runtime.config, &runtime.state, &runtime.fabric, current)?;
     if let Err(error) = graph.reconcile_transport() {
-        eprintln!("nixaudiod: reconcile JackTrip links: {error}");
+        eprintln!("cmxrd: reconcile JackTrip links: {error}");
     }
     if let Err(error) = graph.reconcile_defaults(&runtime.state) {
-        eprintln!("nixaudiod: reconcile defaults: {error}");
+        eprintln!("cmxrd: reconcile defaults: {error}");
     }
     // This one loop is BOTH the fallback and the reclaim, and that is why there is no second code
     // path for either. Every pass it asks where each stream's remembered intent can actually go
@@ -343,7 +343,7 @@ fn refresh(
             // NOBODY ASKED US ABOUT THIS STREAM, so in general it is not ours to place.
             //
             // BEHAVIORS: "PipeWire owns each host's local graph. Devices, streams, ports, mixing
-            // and local policy are its job. nixaudio never becomes a second media graph." A local
+            // and local policy are its job. cmxr never becomes a second media graph." A local
             // default is set through `wpctl set-default`, so PipeWire already puts new streams
             // there without help from us -- and re-asserting it every pass did not add anything,
             // it TOOK something away: moving a stream in pavucontrol, wpctl or the desktop's own
@@ -372,7 +372,7 @@ fn refresh(
             continue;
         }
         if let Err(error) = graph.apply_route(&stream.id, &effective) {
-            eprintln!("nixaudiod: reconcile {}: {error}", stream.application);
+            eprintln!("cmxrd: reconcile {}: {error}", stream.application);
         }
     }
     *published.write().unwrap() = graph.local_manifest();
@@ -409,7 +409,7 @@ async fn main() -> Result<()> {
     let (graph, stale) = match Graph::inspect(&config, &state, &initial_fabric, 1) {
         Ok(graph) => (graph, None),
         Err(error) => {
-            eprintln!("nixaudiod: initial graph read failed, starting degraded: {error:#}");
+            eprintln!("cmxrd: initial graph read failed, starting degraded: {error:#}");
             (
                 Graph::empty(&config, 1),
                 Some(format!("initial graph read failed: {error}")),
@@ -438,10 +438,10 @@ async fn main() -> Result<()> {
         .serve_at(OBJECT_PATH, service)?
         .build()
         .await?;
-    eprintln!("nixaudiod: serving {INTERFACE} API v{API_VERSION}");
+    eprintln!("cmxrd: serving {INTERFACE} API v{API_VERSION}");
 
     tokio::spawn(watch_pipewire(events_tx.clone()));
-    if std::env::var_os("NIXAUDIO_DISABLE_NETWORK").is_none() {
+    if std::env::var_os("CMXR_DISABLE_NETWORK").is_none() {
         let server_config = config.clone();
         let server_manifest = published.clone();
         tokio::spawn(async move {
@@ -449,7 +449,7 @@ async fn main() -> Result<()> {
                 if let Err(error) =
                     fabric::serve(server_config.clone(), server_manifest.clone()).await
                 {
-                    eprintln!("nixaudiod: control server: {error:#}");
+                    eprintln!("cmxrd: control server: {error:#}");
                 }
                 sleep(Duration::from_secs(2)).await;
             }
@@ -467,14 +467,14 @@ async fn main() -> Result<()> {
                         config
                     }
                     Err(error) => {
-                        eprintln!("nixaudiod: keep last configuration: {error}");
+                        eprintln!("cmxrd: keep last configuration: {error}");
                         fabric_controller.inner.read().unwrap().config.clone()
                     }
                 };
                 let manifest = local_manifest.read().unwrap().clone();
                 match transport.reconcile(&config, &manifest).await {
                     Ok(snapshot) => fabric_controller.inner.write().unwrap().fabric = snapshot,
-                    Err(error) => eprintln!("nixaudiod: fabric reconciliation: {error:#}"),
+                    Err(error) => eprintln!("cmxrd: fabric reconciliation: {error:#}"),
                 }
                 let _ = fabric_events.try_send(());
                 sleep(Duration::from_secs(2)).await;
@@ -508,11 +508,11 @@ async fn main() -> Result<()> {
             // already hold is the cost this branch exists in order not to pay.
             Ok(Ok(None)) => {}
             Ok(Err(error)) => {
-                eprintln!("nixaudiod: graph refresh: {error}");
+                eprintln!("cmxrd: graph refresh: {error}");
                 controller.inner.write().unwrap().stale = Some(error.to_string());
             }
             Err(error) => {
-                eprintln!("nixaudiod: graph worker: {error}");
+                eprintln!("cmxrd: graph worker: {error}");
                 controller.inner.write().unwrap().stale = Some(error.to_string());
             }
         }
