@@ -1,8 +1,8 @@
 use anyhow::{bail, Context, Result};
-use nixaudio::api::AudioProxy;
+use cmxr::api::AudioProxy;
 
 fn usage() -> ! {
-    eprintln!("usage:\n  nixaudioctl inspect\n  nixaudioctl route STREAM OUTPUT [OUTPUT...]\n  nixaudioctl clear-route STREAM\n  nixaudioctl default-output OUTPUT\n  nixaudioctl default-input INPUT\n  nixaudioctl volume OBJECT 0.0..1.5\n  nixaudioctl mute OBJECT on|off");
+    eprintln!("usage:\n  cmxrctl inspect\n  cmxrctl route STREAM OUTPUT [OUTPUT...]\n  cmxrctl clear-route STREAM\n  cmxrctl default-output OUTPUT\n  cmxrctl default-input INPUT\n  cmxrctl volume OBJECT 0.0..1.5\n  cmxrctl mute OBJECT on|off");
     std::process::exit(2)
 }
 
@@ -17,7 +17,7 @@ async fn main() -> Result<()> {
         .context("connect to the session D-Bus")?;
     let proxy = AudioProxy::new(&connection)
         .await
-        .context("connect to nixaudiod")?;
+        .context("connect to cmxrd")?;
     match arguments[0].as_str() {
         "inspect" if arguments.len() == 1 => println!("{}", proxy.inspect().await?),
         "route" if arguments.len() >= 3 => proxy.route(&arguments[1], &arguments[2..]).await?,

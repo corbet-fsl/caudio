@@ -1,4 +1,4 @@
-//! End-to-end tests for `nixaudiod`: a real process, a real session bus, a real `nixaudioctl`,
+//! End-to-end tests for `cmxrd`: a real process, a real session bus, a real `cmxrctl`,
 //! against a fake PipeWire and a fake JackTrip.
 //!
 //! These exist because the daemon's three binaries had no tests at all, and because nothing in
@@ -608,7 +608,7 @@ fn a_daemon_that_cannot_read_the_graph_at_startup_starts_anyway_and_recovers() {
 /// A circle must be unconstructible, not merely absent — and the cure must not cost a speaker.
 ///
 /// PipeWire marks a node that pipes audio off the machine with `node.network`. Treating one as a
-/// local device made nixaudio tell its peers "this host has an output called X" — untrue, X is a
+/// local device made cmxr tell its peers "this host has an output called X" — untrue, X is a
 /// pipe back out. A peer believed it, sent audio for X, our JackTrip delivered it, and the pipe
 /// forwarded it straight back. Measured at 9.35 Mbit/s on the wire the real audio shares.
 ///
@@ -844,7 +844,7 @@ fn a_remote_endpoint_publishes_no_level_rather_than_a_convincing_one() {
     );
 }
 
-/// Level control is a local concern by design: nixaudio moves audio, it does not mix. A remote
+/// Level control is a local concern by design: cmxr moves audio, it does not mix. A remote
 /// endpoint must REFUSE rather than silently do nothing.
 ///
 /// That sentence sat above `setting_a_local_default_reaches_wpctl` for a long time, which sets a
@@ -898,11 +898,11 @@ fn a_remote_endpoint_refuses_a_level_change_rather_than_pretending() {
 /// A stream nobody asked us about belongs to PipeWire, and stays where PipeWire put it.
 ///
 /// BEHAVIORS: "PipeWire owns each host's local graph. Devices, streams, ports, mixing and local
-/// policy are its job. nixaudio never becomes a second media graph." A local default is applied
+/// policy are its job. cmxr never becomes a second media graph." A local default is applied
 /// with `wpctl set-default`, so PipeWire already places new streams there; re-asserting it every
 /// pass added nothing and took away the ability to move a stream at all. Measured on corbet-server
 /// before this: a stream moved by hand onto another sink was dragged back within five seconds,
-/// repeatedly, which made nixaudio fight pavucontrol, wpctl and the desktop's own settings.
+/// repeatedly, which made cmxr fight pavucontrol, wpctl and the desktop's own settings.
 #[test]
 fn a_stream_we_were_never_asked_about_is_left_where_someone_else_put_it() {
     // Two local sinks. The stream is already linked to the SECOND one, as though a person had just
@@ -938,7 +938,7 @@ fn a_stream_we_were_never_asked_about_is_left_where_someone_else_put_it() {
         .collect();
     assert!(
         relinked.is_empty(),
-        "an unpinned stream must not be dragged onto the default; nixaudio issued {relinked:?}"
+        "an unpinned stream must not be dragged onto the default; cmxr issued {relinked:?}"
     );
 }
 

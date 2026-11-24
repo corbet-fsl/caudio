@@ -448,7 +448,7 @@ impl Graph {
         }
 
         // A remote output is a channel slice on one JackTrip node, not a fake PulseAudio sink.
-        // It remains a first-class target in the nixaudio API because endpoint_ports points at the
+        // It remains a first-class target in the cmxr API because endpoint_ports points at the
         // exact JackTrip send ports that cross the host boundary.
         for (peer, remote) in &fabric.peers {
             let jacktrip = nodes

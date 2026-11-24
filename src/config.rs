@@ -43,7 +43,7 @@ impl Default for ControlConfig {
 
 /// JackTrip's `-q`, with its unit in the type.
 ///
-/// Under `--bufstrategy 3` — the only strategy nixaudio emits — the Regulator reads the numeric
+/// Under `--bufstrategy 3` — the only strategy cmxr emits — the Regulator reads the numeric
 /// form as MILLISECONDS of fixed jitter tolerance with adaptation switched OFF, not as a count of
 /// packets. Upstream says so in `JackTrip.cpp`: "bufStrategy 3 or 4, mBufferQueueLength is in
 /// integer msec not packets". A plain `u32` invited everyone who read it, including us, to think in
@@ -271,7 +271,7 @@ fn default_redundancy() -> u8 {
 }
 
 pub fn config_path() -> PathBuf {
-    std::env::var_os("NIXAUDIO_CONFIG")
+    std::env::var_os("CMXR_CONFIG")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/etc/nixaudio/config.json"))
 }
@@ -280,9 +280,9 @@ impl Config {
     pub fn load() -> Result<Self> {
         let path = config_path();
         let bytes = std::fs::read(&path)
-            .with_context(|| format!("read nixaudio configuration {}", path.display()))?;
+            .with_context(|| format!("read cmxr configuration {}", path.display()))?;
         let config: Self = serde_json::from_slice(&bytes)
-            .with_context(|| format!("parse nixaudio configuration {}", path.display()))?;
+            .with_context(|| format!("parse cmxr configuration {}", path.display()))?;
         config.validate()?;
         Ok(config)
     }

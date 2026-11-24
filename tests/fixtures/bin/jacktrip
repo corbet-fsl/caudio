@@ -6,6 +6,6 @@
 # worker that exits immediately would look to the supervisor like a crash, and every restart
 # test would pass for the wrong reason.
 set -eu
-printf 'jacktrip %s\n' "$*" >>"$NIXAUDIO_FAKE_LOG"
-printf 'jacktrip-env PIPEWIRE_LATENCY=%s\n' "${PIPEWIRE_LATENCY:-unset}" >>"$NIXAUDIO_FAKE_LOG"
+printf 'jacktrip %s\n' "$*" >>"$CMXR_FAKE_LOG"
+printf 'jacktrip-env PIPEWIRE_LATENCY=%s\n' "${PIPEWIRE_LATENCY:-unset}" >>"$CMXR_FAKE_LOG"
 exec sleep 3600

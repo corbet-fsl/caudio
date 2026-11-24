@@ -1,13 +1,13 @@
 use anyhow::{Context, Result};
+use cmxr::{
+    api::AudioProxy,
+    graph::{Endpoint, Snapshot, Stream},
+    API_VERSION,
+};
 use futures_util::StreamExt;
 use ksni::{
     menu::{CheckmarkItem, StandardItem, SubMenu},
     Category, MenuItem, Status, ToolTip, Tray, TrayMethods,
-};
-use nixaudio::{
-    api::AudioProxy,
-    graph::{Endpoint, Snapshot, Stream},
-    API_VERSION,
 };
 use std::{collections::BTreeSet, sync::Arc};
 use tokio::{
@@ -221,10 +221,10 @@ impl AudioTray {
 impl Tray for AudioTray {
     const MENU_ON_ACTIVATE: bool = true;
     fn id(&self) -> String {
-        "nixaudio".into()
+        "cmxr".into()
     }
     fn title(&self) -> String {
-        "nixaudio".into()
+        "cmxr".into()
     }
     fn category(&self) -> Category {
         Category::Hardware
@@ -279,18 +279,18 @@ impl Tray for AudioTray {
                 .unwrap_or_else(|| "no default output".into());
             ToolTip {
                 icon_name: self.icon_name(),
-                title: format!("nixaudio · {output}"),
+                title: format!("cmxr · {output}"),
                 description: snapshot.health.message.clone(),
                 ..Default::default()
             }
         } else {
             ToolTip {
                 icon_name: self.icon_name(),
-                title: "nixaudio disconnected".into(),
+                title: "cmxr disconnected".into(),
                 description: self
                     .error
                     .clone()
-                    .unwrap_or_else(|| "Waiting for nixaudiod".into()),
+                    .unwrap_or_else(|| "Waiting for cmxrd".into()),
                 ..Default::default()
             }
         }
@@ -316,7 +316,7 @@ impl Tray for AudioTray {
                 label: self
                     .error
                     .clone()
-                    .unwrap_or_else(|| "Waiting for nixaudiod…".into()),
+                    .unwrap_or_else(|| "Waiting for cmxrd…".into()),
                 enabled: false,
                 ..Default::default()
             }
@@ -402,7 +402,7 @@ impl Tray for AudioTray {
 
 async fn update_snapshot(handle: &ksni::Handle<AudioTray>, proxy: &AudioProxy<'_>) -> Result<()> {
     let json = proxy.inspect().await?;
-    let snapshot: Snapshot = serde_json::from_str(&json).context("decode nixaudiod snapshot")?;
+    let snapshot: Snapshot = serde_json::from_str(&json).context("decode cmxrd snapshot")?;
     handle
         .update(move |tray| {
             tray.snapshot = Some(snapshot);
@@ -437,7 +437,7 @@ async fn run_backend(
                 let _ = handle
                     .update(|tray| {
                         tray.snapshot = None;
-                        tray.error = Some("Unsupported nixaudiod API".into());
+                        tray.error = Some("Unsupported cmxrd API".into());
                     })
                     .await;
                 sleep(Duration::from_secs(2)).await;
@@ -498,7 +498,7 @@ async fn run_backend(
         let _ = handle
             .update(|tray| {
                 tray.snapshot = None;
-                tray.error = Some("nixaudiod disconnected".into());
+                tray.error = Some("cmxrd disconnected".into());
             })
             .await;
         sleep(Duration::from_secs(2)).await;
