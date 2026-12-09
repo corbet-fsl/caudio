@@ -38,4 +38,4 @@ Earlier versions were released under FSL-1.1-ALv2 and keep those terms.
 
 Default instructions are in the organization health files. External
 contributions must carry the CLA affirmation against
-[`cla-v1.0`](https://github.com/corbet-libs/.github/blob/cla-v1.0/CLA.md).
+[`cla-v1.0`](https://git.corbet.ch/corbet-legal/cla/src/tag/cla-v1.0/CLA.md).
