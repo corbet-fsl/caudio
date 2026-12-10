@@ -25,6 +25,10 @@ compatible:
 - the default config path `/etc/nixaudio/config.json` and the state file
   `nixaudio/state.json`.
 
+## Bar client
+
+[contrib/bar](contrib/bar) holds the status-bar client of the control plane (`nixaudio-bar.sh`) and its test; see [contrib/README.md](contrib/README.md). the test is run by the CI check `contrib`.
+
 ## Licence
 
 `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`: the LGPL with the
