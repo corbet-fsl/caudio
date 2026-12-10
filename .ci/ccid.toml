@@ -5,13 +5,18 @@ project = "cmxr"
 kind = "cargo"
 actions = ["fmt", "test", "clippy"]
 
+[checks.contrib]
+kind = "commands"
+cache_tools = [["bash", "--version"], ["jq", "--version"], ["flock", "--version"]]
+commands = [["bash", "contrib/bar/nixaudio-bar.test.sh", "contrib/bar/nixaudio-bar.sh"]]
+
 [render]
 render_schema = 2
 
 [jobs.verify]
 scheduler = "forgejo"
 runs_on = "linux"
-checks = ["rust"]
+checks = ["rust", "contrib"]
 workflow = "ci"
 command = ["bash", ".ci/run-job.sh"]
 
